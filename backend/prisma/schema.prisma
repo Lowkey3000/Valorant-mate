@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Rank {
+  IRON
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+  DIAMOND
+  ASCENDANT
+  IMMORTAL
+  RADIANT
+}
+
+enum MatchStatus {
+  PENDING
+  MATCHED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  username     String   @unique
+  passwordHash String
+  riotId       String?
+  rank         Rank     @default(IRON)
+  mainAgent    String?
+  bio          String?
+  avatarUrl    String?
+  photo1       String?
+  photo2       String?
+  photo3       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sentMatches     Match[]    @relation("SentMatches")
+  receivedMatches Match[]    @relation("ReceivedMatches")
+  sentMessages    Message[]  @relation("SentMessages")
+  chatRooms       ChatRoom[] @relation("ChatRoomMembers")
+  stats           PlayerStats?
+  posts           Post[]     @relation("UserPosts")
+  likes           Like[]     @relation("UserLikes")
+  comments        Comment[]  @relation("UserComments")
+}
+
+model Match {
+  id         String      @id @default(uuid())
+  senderId   String
+  receiverId String
+  status     MatchStatus @default(PENDING)
+  createdAt  DateTime    @default(now())
+
+  sender   User      @relation("SentMatches",     fields: [senderId],   references: [id])
+  receiver User      @relation("ReceivedMatches", fields: [receiverId], references: [id])
+  chatRoom ChatRoom?
+}
+
+model ChatRoom {
+  id        String   @id @default(uuid())
+  matchId   String   @unique
+  createdAt DateTime @default(now())
+
+  match    Match     @relation(fields: [matchId], references: [id])
+  members  User[]    @relation("ChatRoomMembers")
+  messages Message[]
+}
+
+model Message {
+  id         String   @id @default(uuid())
+  content    String
+  senderId   String
+  chatRoomId String
+  createdAt  DateTime @default(now())
+
+  sender   User     @relation("SentMessages", fields: [senderId],   references: [id])
+  chatRoom ChatRoom @relation(fields: [chatRoomId], references: [id])
+}
+
+model PlayerStats {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  kd        Float    @default(0)
+  winRate   Float    @default(0)
+  headshot  Float    @default(0)
+  topAgent  String?
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Post {
+  id        String   @id @default(uuid())
+  content   String
+  imageUrl  String?
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  author   User      @relation("UserPosts", fields: [authorId], references: [id])
+  likes    Like[]
+  comments Comment[]
+}
+
+model Like {
+  id        String   @id @default(uuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation("UserLikes", fields: [userId], references: [id])
+
+  @@unique([postId, userId])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  postId    String
+  authorId  String
+  createdAt DateTime @default(now())
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation("UserComments", fields: [authorId], references: [id])
+}

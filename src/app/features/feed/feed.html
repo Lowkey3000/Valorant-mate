@@ -1,0 +1,135 @@
+<div class="feed-page">
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="nav-logo" (click)="router.navigate(['/'])">
+      VALORANT<span class="accent">MATE</span>
+    </div>
+    <div class="nav-links">
+      <button class="nav-btn" (click)="router.navigate(['/discover'])">🃏 Discover</button>
+      <button class="nav-btn active">📰 Feed</button>
+      <button class="nav-btn" (click)="router.navigate(['/matches'])">💬 Matches</button>
+      <button class="nav-btn" (click)="router.navigate(['/profile'])">👤 Perfil</button>
+    </div>
+  </nav>
+
+  <div class="feed-container">
+
+    <!-- Crear post -->
+    <div class="create-post">
+      <div class="create-post-avatar">{{ getAvatar(currentUsername) }}</div>
+      <div class="create-post-input">
+        <textarea
+          [(ngModel)]="newContent"
+          placeholder="¿Qué está pasando en tus partidas?"
+          rows="3"
+          maxlength="500"
+        ></textarea>
+
+        @if (selectedImageUrl) {
+          <div class="image-preview">
+            <img [src]="selectedImageUrl" alt="preview" />
+          </div>
+        }
+
+        <div class="create-post-actions">
+          <div class="create-post-left">
+            <label class="btn-upload-img" [class.has-image]="selectedImageUrl">
+              <input type="file" accept="image/*" (change)="onImageSelected($event)" hidden />
+              📷 {{ selectedImageUrl ? 'Imagen lista' : 'Foto' }}
+            </label>
+            @if (selectedImageUrl) {
+              <button class="btn-remove-img" (click)="removeImage()">✕</button>
+            }
+          </div>
+          <div class="create-post-right">
+            <span class="char-count">{{ newContent.length }}/500</span>
+            <button class="btn-post" (click)="submitPost()" [disabled]="(!newContent.trim() && !selectedImageFile) || posting">
+              {{ posting ? 'Publicando...' : 'Publicar' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    @if (loading) {
+      <div class="feed-loading">Cargando feed...</div>
+    }
+
+    <!-- Posts -->
+    @for (post of posts; track post.id) {
+      <div class="post-card">
+
+        <!-- Header -->
+        <div class="post-header">
+          <div class="post-avatar">{{ getAvatar(post.author.username || '?') }}</div>
+          <div class="post-meta">
+            <span class="post-username clickable" (click)="goToProfile(post.authorId)">{{ post.author.username }}</span>
+            <span class="post-rank rank-{{ post.author.rank?.toLowerCase() }}">{{ post.author.rank }}</span>
+            @if (post.author.mainAgent) {
+              <span class="post-agent">🎯 {{ post.author.mainAgent }}</span>
+            }
+          </div>
+          <span class="post-time">{{ timeAgo(post.createdAt) }}</span>
+          @if (post.authorId === currentUserId) {
+            <button class="btn-delete-post" (click)="deletePost(post)" title="Eliminar">✕</button>
+          }
+        </div>
+
+        <!-- Contenido -->
+        <div class="post-content">{{ post.content }}</div>
+
+        @if (post.imageUrl) {
+          <img [src]="post.imageUrl" class="post-image" alt="imagen del post" />
+        }
+
+        <!-- Acciones -->
+        <div class="post-actions">
+          <button class="btn-like" [class.liked]="post.likedByMe" (click)="toggleLike(post)">
+            {{ post.likedByMe ? '❤️' : '🤍' }} {{ post._count?.likes || 0 }}
+          </button>
+          <button class="btn-comment" (click)="toggleComments(post.id)">
+            💬 {{ post._count?.comments || 0 }}
+          </button>
+        </div>
+
+        <!-- Comentarios -->
+        @if (expandedComments.has(post.id)) {
+          <div class="comments-section">
+            @for (comment of post.comments; track comment.id) {
+              <div class="comment">
+                <div class="comment-avatar">{{ getAvatar(comment.author.username || '?') }}</div>
+                <div class="comment-body">
+                  <span class="comment-username">{{ comment.author.username }}</span>
+                  <span class="comment-text">{{ comment.content }}</span>
+                </div>
+                @if (comment.authorId === currentUserId) {
+                  <button class="btn-delete-comment" (click)="deleteComment(post, comment.id)">✕</button>
+                }
+              </div>
+            }
+
+            <div class="comment-input">
+              <input
+                [(ngModel)]="commentInputs[post.id]"
+                placeholder="Escribe un comentario..."
+                maxlength="300"
+                (keyup.enter)="submitComment(post)"
+              />
+              <button (click)="submitComment(post)">Enviar</button>
+            </div>
+          </div>
+        }
+
+      </div>
+    }
+
+    @if (!loading && posts.length === 0) {
+      <div class="feed-empty">
+        <p>No hay publicaciones aún. ¡Sé el primero en publicar!</p>
+      </div>
+    }
+
+  </div>
+</div>
